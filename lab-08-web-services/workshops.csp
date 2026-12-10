@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>ToolManagement — Керування цехами</title>
+    <style>
+        :root { --primary: #2563eb; --primary-hover: #1d4ed8; --danger: #dc2626; --bg: #f8fafc; --card: #ffffff; --border: #e2e8f0; --text: #1e293b; --muted: #64748b; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 40px 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 820px; }
+        h1 { font-size: 22px; margin: 0 0 20px; color: #0f172a; display: flex; align-items: center; gap: 10px; }
+        .badge { background: #dbeafe; color: var(--primary); font-size: 12px; padding: 3px 10px; border-radius: 99px; font-weight: 600; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); padding: 24px; margin-bottom: 24px; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 12px 16px; border-bottom: 2px solid var(--border); }
+        td { padding: 14px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: #f1f5f9; }
+        .code-pill { background: #f1f5f9; border: 1px solid #cbd5e1; padding: 3px 8px; border-radius: 6px; font-family: monospace; font-weight: 600; }
+        .actions { display: flex; gap: 8px; }
+        button { border: none; border-radius: 8px; padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer; transition: 0.15s; }
+        .btn-primary { background: var(--primary); color: #fff; }
+        .btn-primary:hover { background: var(--primary-hover); }
+        .btn-edit { background: #eff6ff; color: var(--primary); }
+        .btn-edit:hover { background: #dbeafe; }
+        .btn-del { background: #fef2f2; color: var(--danger); }
+        .btn-del:hover { background: #fee2e2; }
+        .btn-ghost { background: #f1f5f9; color: var(--text); }
+        .btn-ghost:hover { background: #e2e8f0; }
+        .form-grid { display: grid; grid-template-columns: 160px 1fr auto auto; gap: 12px; align-items: center; }
+        input[type="text"] { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; outline: none; }
+        input[type="text"]:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+        h3 { margin: 0 0 16px; font-size: 16px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>Виробничі цехи <span class="badge">IRIS CSP + REST API</span></h1>
+
+    <div class="card" style="padding: 8px 0;">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 110px;">ID</th>
+                    <th style="width: 140px;">Код цеху</th>
+                    <th>Назва цеху</th>
+                    <th style="width: 190px;">Дії</th>
+                </tr>
+            </thead>
+            <tbody>
+            <script language="Cache" runat="Server">
+                Set rs = ##class(%SQL.Statement).%ExecDirect(, "SELECT ID, Code, Title FROM ToolManagement.Workshop ORDER BY ID")
+                While rs.%Next() {
+                    Set id = rs.%Get("ID")
+                    Set code = rs.%Get("Code")
+                    Set title = rs.%Get("Title")
+                    If title = "" { Set title = code, code = id }
+                    Write "<tr>"
+                    Write "<td>#", id, "</td>"
+                    Write "<td><span class='code-pill'>", code, "</span></td>"
+                    Write "<td><strong>", title, "</strong></td>"
+                    Write "<td><div class='actions'>"
+                    Write "<button class='btn-edit' onclick=""fillEdit('", id, "','", code, "','", title, "')"">Редагувати</button>"
+                    Write "<button class='btn-del' onclick=""deleteWorkshop('", id, "')"">Видалити</button>"
+                    Write "</div></td>"
+                    Write "</tr>"
+                }
+            </script>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h3 id="formTitle">Додати новий цех</h3>
+        <input type="hidden" id="wsId">
+        <div class="form-grid">
+            <input type="text" id="wsCode" placeholder="Код (WS-05)">
+            <input type="text" id="wsTitle" placeholder="Назва виробничого цеху">
+            <button class="btn-primary" onclick="saveWorkshop()">Зберегти</button>
+            <button class="btn-ghost" onclick="resetForm()">Очистити</button>
+        </div>
+    </div>
+</div>
+
+<script language="JavaScript">
+    const API_URL = '/api/workshops';
+
+    function fillEdit(id, code, title) {
+        document.getElementById('formTitle').innerText = 'Редагувати цех #' + id;
+        document.getElementById('wsId').value = id;
+        document.getElementById('wsCode').value = code;
+        document.getElementById('wsTitle').value = title;
+    }
+
+    function resetForm() {
+        document.getElementById('formTitle').innerText = 'Додати новий цех';
+        document.getElementById('wsId').value = '';
+        document.getElementById('wsCode').value = '';
+        document.getElementById('wsTitle').value = '';
+    }
+
+    async function saveWorkshop() {
+        const id = document.getElementById('wsId').value;
+        const params = new URLSearchParams({
+            Code: document.getElementById('wsCode').value,
+            Title: document.getElementById('wsTitle').value
+        });
+        const url = id ? `${API_URL}/workshop/${id}?${params}` : `${API_URL}/workshop?${params}`;
+        const method = id ? 'PUT' : 'POST';
+
+        const res = await fetch(url, { method: method });
+        if (res.ok) location.reload();
+        else alert('Помилка збереження');
+    }
+
+    async function deleteWorkshop(id) {
+        if (!confirm('Видалити цех #' + id + '?')) return;
+        const res = await fetch(`${API_URL}/workshop/${id}`, { method: 'DELETE' });
+        if (res.ok) location.reload();
+        else alert('Неможливо видалити цех (можливо, є привʼязані інструменти)');
+    }
+</script>
+</body>
+</html>
