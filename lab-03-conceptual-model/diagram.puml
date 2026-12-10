@@ -1,0 +1,87 @@
+@startuml
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "ToolManagement" {
+
+    class SerialCode <<datatype>> {
+        MINLEN = 4
+        MAXLEN = 20
+    }
+
+    enum ToolStatus <<enumeration>> {
+        Available
+        InUse
+        Maintenance
+        WrittenOff
+    }
+
+    class TechnicalPassport <<serial>> {
+        SerialNumber : SerialCode
+        Manufacturer : %String
+        Model : %String
+        ManufactureYear : %Integer
+    }
+
+    class Workshop {
+        Code : %String [Required, Unique]
+        Title : %String
+        Tools : Tool [many]
+    }
+
+    class Employee {
+        BadgeId : %Integer [Required, Unique]
+        FullName : %String
+        Position : %String
+        Photo : %Stream.GlobalBinary
+    }
+
+    abstract class Tool {
+        InventoryNumber : %String [Required, Unique]
+        Name : %String (MINLEN=2, MAXLEN=100)
+        WearLevel : %Integer (MINVAL=0, MAXVAL=100)
+        Status : ToolStatus
+        Passport : TechnicalPassport
+        Specs : array of %String
+        Manual : %Stream.GlobalCharacter
+        AssignedWorker : Employee
+        Workshop : Workshop [one]
+        MaintenanceLogs : MaintenanceRecord [children]
+    }
+
+    class PowerTool {
+        PowerWatts : %Integer
+        Voltage : %Integer
+    }
+
+    class MeasuringTool {
+        AccuracyMm : %Float
+        Certifications : list of %String
+    }
+
+    class MaintenanceRecord {
+        ServiceDate : %Date [Required]
+        WorkType : %String
+        Notes : %String
+        Tool : Tool [parent]
+        Technician : Employee
+    }
+
+    ' Успадкування від абстрактного класу
+    Tool <|-- PowerTool
+    Tool <|-- MeasuringTool
+
+    ' Вбудований об'єкт (%SerialObject)
+    Tool --> TechnicalPassport : <<embedded>>
+
+    ' Посилання на збережений об'єкт
+    Tool --> Employee : AssignedWorker
+    MaintenanceRecord --> Employee : Technician
+
+    ' Відношення One-Many (незалежне, порожній ромб)
+    Workshop "1" o-- "0..*" Tool : one-many
+
+    ' Відношення Parent-Children (залежне, зафарбований ромб)
+    Tool "1" *-- "0..*" MaintenanceRecord : parent-children
+}
+@enduml
